@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="BL_UIStudio.Shared/BL_UIStudio.Shared.csproj" />
+  <Project Path="BL_UIStudio/BL_UIStudio.Client/BL_UIStudio.Client.csproj" />
+  <Project Path="BL_UIStudio/BL_UIStudio/BL_UIStudio.csproj" />
+</Solution>
