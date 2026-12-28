@@ -1,0 +1,120 @@
+﻿@using BL_UIStudio.Shared.Enums
+<div class="border rounded p-2 bg-light mt-1">
+    @* 1. Couleurs contextuelles (s'adapte selon le composant) *@
+    <div class="mb-2">
+        <span class="d-block text-muted mb-1" style="font-size: 0.75rem;">Couleur / Thème</span>
+        <div class="d-flex flex-wrap gap-1">
+            @foreach (var color in Colors)
+            {
+                string targetClass = GetColorClass(color);
+                bool isActive = HasClass(targetClass);
+                <button type="button"
+                        class="btn btn-sm py-0 px-2 @GetBadgePreviewClass(color) @(isActive ? "ring border-dark border-2 fw-bold" : "")"
+                        style="font-size: 0.72rem;"
+                        @onclick="() => ToggleExclusiveClass(targetClass, GetAllColorPrefixes())">
+                    @color
+                </button>
+            }
+        </div>
+    </div>
+
+    @* 2. Taille (Boutons et Champs) *@
+    @if (IsResizable)
+    {
+        <div class="mb-2">
+            <span class="d-block text-muted mb-1" style="font-size: 0.75rem;">Taille</span>
+            <div class="btn-group btn-group-sm w-100">
+                <button type="button" class="btn btn-outline-secondary py-0 @(!HasSizeClass ? "active" : "")" @onclick='() => SetSize("")'>Normal</button>
+                <button type="button" class="btn btn-outline-secondary py-0 @(HasClass(SizePrefix + "-sm") ? "active" : "")" @onclick='() => SetSize(SizePrefix + "-sm")'>Petit (sm)</button>
+                <button type="button" class="btn btn-outline-secondary py-0 @(HasClass(SizePrefix + "-lg") ? "active" : "")" @onclick='() => SetSize(SizePrefix + "-lg")'>Grand (lg)</button>
+            </div>
+        </div>
+    }
+
+    @* 3. Utilitaires rapides (Marges, Bordures, Ombres) *@
+    <div>
+        <span class="d-block text-muted mb-1" style="font-size: 0.75rem;">Espacement & Effets</span>
+        <div class="d-flex flex-wrap gap-1">
+            @foreach (var util in Utilities)
+            {
+                bool active = HasClass(util.Class);
+                <button type="button"
+                        class="btn btn-sm py-0 px-2 @(active ? "btn-dark" : "btn-outline-secondary")"
+                        style="font-size: 0.72rem;"
+                        @onclick="() => ToggleSimpleClass(util.Class)">
+                    @util.Label
+                </button>
+            }
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public UiComponentType ComponentType { get; set; }
+    [Parameter] public string CssClass { get; set; } = string.Empty;
+    [Parameter] public EventCallback<string> CssClassChanged { get; set; }
+
+    private static readonly string[] Colors = ["primary", "secondary", "success", "danger", "warning", "info", "dark"];
+    private static readonly (string Label, string Class)[] Utilities =
+    [
+        ("Marge haut", "mt-3"),
+        ("Marge bas", "mb-3"),
+        ("Ombre", "shadow-sm"),
+        ("Arrondi", "rounded-pill"),
+        ("Gras", "fw-bold"),
+        ("Centré", "text-center")
+    ];
+
+    private bool IsResizable => ComponentType is UiComponentType.Button or UiComponentType.InputText or UiComponentType.InputInt or UiComponentType.InputDecimal or UiComponentType.InputSelect or UiComponentType.SearchBox;
+    private string SizePrefix => ComponentType == UiComponentType.Button ? "btn" : ComponentType == UiComponentType.InputSelect ? "form-select" : ComponentType == UiComponentType.SearchBox ? "input-group" : "form-control";
+    private bool HasSizeClass => HasClass($"{SizePrefix}-sm") || HasClass($"{SizePrefix}-lg");
+
+    private string GetColorClass(string color) => ComponentType switch
+    {
+        UiComponentType.Button => $"btn-{color}",
+        UiComponentType.Alert => $"alert-{color}",
+        UiComponentType.Badge => $"bg-{color}",
+        UiComponentType.Card => $"border-{color}",
+        _ => $"text-{color}"
+    };
+
+    private string[] GetAllColorPrefixes() => ["btn-", "alert-", "bg-", "border-", "text-"];
+
+    private static string GetBadgePreviewClass(string color) => color is "warning" or "info" ? $"bg-{color} text-dark" : $"bg-{color} text-white";
+
+    private List<string> GetClassTokens() => CssClass.Split(' ', StringSplitOptions.RemoveEmptyEntries).ToList();
+    private bool HasClass(string cls) => GetClassTokens().Contains(cls);
+
+    private async Task ToggleSimpleClass(string cls)
+    {
+        var tokens = GetClassTokens();
+        if (!tokens.Remove(cls)) tokens.Add(cls);
+        await UpdateClasses(tokens);
+    }
+
+    private async Task ToggleExclusiveClass(string targetClass, string[] prefixesToReplace)
+    {
+        var tokens = GetClassTokens();
+        bool alreadyPresent = tokens.Contains(targetClass);
+
+        // Retire les anciennes couleurs du même groupe (sauf text-center / text-start)
+        tokens.RemoveAll(t => prefixesToReplace.Any(p => t.StartsWith(p)) && t != "text-center");
+
+        if (!alreadyPresent) tokens.Add(targetClass);
+        await UpdateClasses(tokens);
+    }
+
+    private async Task SetSize(string sizeClass)
+    {
+        var tokens = GetClassTokens();
+        tokens.RemoveAll(t => t == $"{SizePrefix}-sm" || t == $"{SizePrefix}-lg");
+        if (!string.IsNullOrEmpty(sizeClass)) tokens.Add(sizeClass);
+        await UpdateClasses(tokens);
+    }
+
+    private async Task UpdateClasses(List<string> tokens)
+    {
+        CssClass = string.Join(" ", tokens);
+        await CssClassChanged.InvokeAsync(CssClass);
+    }
+}

@@ -1,0 +1,222 @@
+﻿@using BL_UIStudio.Shared.Enums
+@using BL_UIStudio.Shared.Models
+@inject BL_UIStudio.Client.Services.StudioStateService State
+@implements IDisposable
+
+<div class="@(Node.Type == UiComponentType.Column ? $"col-md-{Node.ColumnSize}" : "mb-2")"
+     @onclick="SelectThis" @onclick:stopPropagation="true" style="cursor: pointer;">
+
+    <div class="position-relative rounded h-100 @(IsSelected ? "border border-primary border-2 p-2 bg-primary-subtle bg-opacity-10" : "p-1")">
+
+        @if (IsSelected)
+        {
+            <div class="d-flex justify-content-between align-items-center mb-2 pb-1 border-bottom border-primary-subtle">
+                <span class="badge bg-primary">@Node.Type</span>
+                <button type="button" class="btn btn-sm btn-danger py-0 px-2" @onclick="DeleteThis" @onclick:stopPropagation="true">
+                    Supprimer
+                </button>
+            </div>
+        }
+
+        @switch (Node.Type)
+        {
+            case UiComponentType.Row:
+                <div class="row g-2 @CleanCss" style="@Node.InlineStyle">
+                    @foreach (var child in Node.Children)
+                    {
+                        <StudioCanvasNode Node="child" />
+                    }
+                </div>
+                break;
+
+            case UiComponentType.Column:
+                <div class="h-100 @(Node.Children.Any() ? "" : "border border-dashed rounded p-3 text-center text-muted small bg-light") @CleanCss" style="@Node.InlineStyle">
+                    @if (!Node.Children.Any())
+                    {
+                        <span>Colonne (@Node.ColumnSize/12)</span>
+                    }
+                    @foreach (var child in Node.Children)
+                    {
+                        <StudioCanvasNode Node="child" />
+                    }
+                </div>
+                break;
+
+            case UiComponentType.Card:
+            case UiComponentType.Form:
+                <div class="card shadow-sm @CleanCss" style="@Node.InlineStyle">
+                    @if (!string.IsNullOrWhiteSpace(Node.Content))
+                    {
+                        <div class="card-header fw-bold">@Node.Content</div>
+                    }
+                    <div class="card-body">
+                        @foreach (var child in Node.Children)
+                        {
+                            <StudioCanvasNode Node="child" />
+                        }
+                        @if (!Node.Children.Any())
+                        {
+                            <div class="text-muted small text-center py-2">Conteneur vide</div>
+                        }
+                    </div>
+                </div>
+                break;
+
+            case UiComponentType.Heading:
+                <h4 class="@CleanCss mb-1" style="@Node.InlineStyle">@Node.Content</h4>
+                break;
+
+            case UiComponentType.Text:
+                <p class="@CleanCss mb-1" style="@Node.InlineStyle">@Node.Content</p>
+                break;
+
+            case UiComponentType.Badge:
+                <span class="badge @(string.IsNullOrWhiteSpace(CleanCss) ? "bg-secondary" : CleanCss)">@Node.Content</span>
+                break;
+
+            case UiComponentType.Divider:
+                <hr class="@CleanCss" />
+                break;
+
+            case UiComponentType.Alert:
+                <div class="alert @(string.IsNullOrWhiteSpace(CleanCss) ? "alert-info" : CleanCss) mb-1" style="@Node.InlineStyle">@Node.Content</div>
+                break;
+
+            case UiComponentType.InputText:
+            case UiComponentType.InputInt:
+            case UiComponentType.InputDecimal:
+            case UiComponentType.InputDate:
+                @if (!string.IsNullOrWhiteSpace(Node.Content))
+                {
+                    <label class="form-label fw-semibold">@Node.Content</label>
+                }
+                <input type="@Node.InputSubType" class="form-control @CleanCss" placeholder="@Node.Placeholder" readonly />
+                break;
+
+            case UiComponentType.InputTime:
+                @if (!string.IsNullOrWhiteSpace(Node.Content))
+                {
+                    <label class="form-label fw-semibold">@Node.Content</label>
+                }
+                <input type="time" class="form-control @CleanCss" readonly />
+                break;
+
+            case UiComponentType.InputDateTime:
+                @if (!string.IsNullOrWhiteSpace(Node.Content))
+                {
+                    <label class="form-label fw-semibold">@Node.Content</label>
+                }
+                <input type="datetime-local" class="form-control @CleanCss" readonly />
+                break;
+
+            case UiComponentType.InputTextArea:
+                @if (!string.IsNullOrWhiteSpace(Node.Content))
+                {
+                    <label class="form-label fw-semibold">@Node.Content</label>
+                }
+                <textarea class="form-control @CleanCss" rows="3" placeholder="@Node.Placeholder" readonly></textarea>
+                break;
+
+            case UiComponentType.InputSelect:
+                @if (!string.IsNullOrWhiteSpace(Node.Content))
+                {
+                    <label class="form-label fw-semibold">@Node.Content</label>
+                }
+                <select class="form-select @CleanCss" disabled>
+                    <option>-- Sélectionner (@Node.OptionsList) --</option>
+                </select>
+                break;
+
+            case UiComponentType.InputRadioGroup:
+                @if (!string.IsNullOrWhiteSpace(Node.Content))
+                {
+                    <label class="form-label fw-semibold d-block">@Node.Content</label>
+                }
+                @foreach (var opt in Node.OptionsList.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                {
+                    <div class="form-check form-check-inline">
+                        <input class="form-check-input" type="radio" disabled />
+                        <label class="form-check-label">@opt</label>
+                    </div>
+                }
+                break;
+
+            case UiComponentType.InputCheckbox:
+                <div class="form-check @(Node.IsSwitch ? "form-switch" : "") @CleanCss">
+                    <input class="form-check-input" type="checkbox" disabled />
+                    <label class="form-check-label">@Node.Content</label>
+                </div>
+                break;
+
+            case UiComponentType.InputFile:
+                @if (!string.IsNullOrWhiteSpace(Node.Content))
+                {
+                    <label class="form-label fw-semibold">@Node.Content</label>
+                }
+                <input type="file" class="form-control @CleanCss" disabled />
+                break;
+
+            case UiComponentType.Button:
+                <button type="button" class="btn @(string.IsNullOrWhiteSpace(CleanCss) ? "btn-primary" : CleanCss)">
+                    @Node.Content
+                </button>
+                break;
+
+            case UiComponentType.SearchBox:
+                <div class="input-group @CleanCss">
+                    <input type="search" class="form-control" placeholder="@Node.Placeholder" readonly />
+                    <button type="button" class="btn btn-outline-primary d-inline-flex align-items-center gap-2">
+                        <svg xmlns="http://w3.org" width="16" height="16" fill="currentColor" viewBox="0 0 16 16">
+                            <path d="M11.742 10.344a6.5 6.5 0 1 0-1.397 1.398h-.001q.044.06.098.115l3.85 3.85a1 1 0 0 0 1.415-1.414l-3.85-3.85a1 1 0 0 0-.115-.1zM12 6.5a5.5 5.5 0 1 1-11 0 5.5 5.5 0 0 1 11 0" />
+                        </svg>
+                        <span>@(string.IsNullOrWhiteSpace(Node.Content) ? "Search" : Node.Content)</span>
+                    </button>
+                </div>
+                break;
+
+            case UiComponentType.QuickGrid:
+                <div class="table-responsive @CleanCss" style="@Node.InlineStyle">
+                    <table class="table table-striped table-bordered mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                @foreach (var col in Node.GridColumns.Split(',', StringSplitOptions.RemoveEmptyEntries))
+                                {
+                                    <th>@col.Trim()</th>
+                                }
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr><td colspan="10" class="text-center text-muted small">Données QuickGrid (@@@Node.BoundPropertyName)</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                break;
+
+            default:
+                <StudioCanvasAdvancedNode Node="Node" CleanCss="@CleanCss" IsSelected="IsSelected" />
+                break;
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public UiNode Node { get; set; } = default!;
+    private bool IsSelected => State.SelectedNode?.Id == Node.Id;
+
+    private static readonly HashSet<string> BlockedCanvasClasses =
+    [
+        "vh-100", "min-vh-100", "overflow-hidden", "fixed-top", "fixed-bottom",
+        "sticky-top", "position-fixed", "position-absolute", "bg-dark", "modal", "fade", "show"
+    ];
+
+    private string CleanCss => string.Join(" ", Node.CssClass
+        .Split(' ', StringSplitOptions.RemoveEmptyEntries)
+        .Where(c => !BlockedCanvasClasses.Contains(c)));
+
+    protected override void OnInitialized() => State.OnChange += HandleStateChanged;
+    private void HandleStateChanged() => InvokeAsync(StateHasChanged);
+    public void Dispose() => State.OnChange -= HandleStateChanged;
+
+    private void SelectThis() => State.SelectNode(Node);
+    private void DeleteThis() => State.RemoveNode(Node.Id);
+}

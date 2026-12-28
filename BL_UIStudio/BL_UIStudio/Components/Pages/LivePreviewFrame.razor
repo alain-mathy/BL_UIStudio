@@ -1,0 +1,48 @@
+﻿@page "/preview/{PreviewId:guid}"
+@using BL_UIStudio.Services
+@layout BL_UIStudio.Components.Layout.EmptyLayout
+@rendermode InteractiveServer
+@inject LivePreviewService PreviewService
+
+<div class="p-3">
+    @if (_result is null)
+    {
+        <div class="d-flex align-items-center gap-2 text-muted">
+            <span class="spinner-border spinner-border-sm"></span>
+            <span>Compilation en cours...</span>
+        </div>
+    }
+    else if (!_result.Success)
+    {
+        <div class="alert alert-danger shadow-sm">
+            <h6 class="alert-heading fw-bold">Erreurs de compilation Razor :</h6>
+            <ul class="mb-0 small">
+                @foreach (var err in _result.Errors)
+                {
+                    <li>@err</li>
+                }
+            </ul>
+        </div>
+    }
+    else if (_result.ComponentType is not null)
+    {
+        <DynamicComponent Type="_result.ComponentType" />
+    }
+</div>
+
+@code {
+    [Parameter] public Guid PreviewId { get; set; }
+    private PreviewCompilationResult? _result;
+
+    protected override void OnParametersSet()
+    {
+        var code = PreviewService.GetStoredCode(PreviewId);
+        if (string.IsNullOrWhiteSpace(code))
+        {
+            _result = new PreviewCompilationResult(false, null, ["Code introuvable ou session expirée."]);
+            return;
+        }
+
+        _result = PreviewService.CompileRazor(code);
+    }
+}

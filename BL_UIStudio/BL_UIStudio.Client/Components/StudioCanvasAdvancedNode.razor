@@ -1,0 +1,166 @@
+﻿@using BL_UIStudio.Shared.Enums
+@using BL_UIStudio.Shared.Models
+
+@switch (Node.Type)
+{
+    case UiComponentType.Accordion:
+        <div class="accordion @CleanCss" style="@Node.InlineStyle">
+            @foreach (var item in Node.Children.Where(c => c.Type == UiComponentType.AccordionItem))
+            {
+                <StudioCanvasNode Node="item" />
+            }
+        </div>
+        break;
+
+    case UiComponentType.AccordionItem:
+        <div class="accordion-item">
+            <h2 class="accordion-header">
+                <button class="accordion-button @(IsSelected ? "" : "collapsed")" type="button">
+                    @Node.Content
+                </button>
+            </h2>
+            <div class="accordion-collapse collapse show">
+                <div class="accordion-body">
+                    @foreach (var child in Node.Children)
+                    {
+                        <StudioCanvasNode Node="child" />
+                    }
+                </div>
+            </div>
+        </div>
+        break;
+
+    case UiComponentType.Tabs:
+        var tabs = Node.Children.Where(c => c.Type == UiComponentType.TabItem).ToList();
+        <div style="@Node.InlineStyle">
+            <ul class="nav nav-tabs mb-2 @CleanCss">
+                @for (int i = 0; i < tabs.Count; i++)
+                {
+                    int idx = i;
+                    <li class="nav-item">
+                        <span class="nav-link @(idx == 0 ? "active" : "")">@tabs[idx].Content</span>
+                    </li>
+                }
+            </ul>
+            @foreach (var tab in tabs)
+            {
+                <StudioCanvasNode Node="tab" />
+            }
+        </div>
+        break;
+
+    case UiComponentType.TabItem:
+        <div class="p-2 border border-top-0 rounded-bottom mb-2">
+            <small class="text-muted d-block mb-1">Onglet : @Node.Content</small>
+            @foreach (var child in Node.Children)
+            {
+                <StudioCanvasNode Node="child" />
+            }
+        </div>
+        break;
+
+    case UiComponentType.Stepper:
+        var steps = Node.Children.Where(c => c.Type == UiComponentType.StepItem).ToList();
+        <div class="card @CleanCss" style="@Node.InlineStyle">
+            <div class="card-body">
+                <div class="d-flex justify-content-between mb-3">
+                    @for (int i = 0; i < steps.Count; i++)
+                    {
+                        <span class="badge @(i == 0 ? "bg-primary" : "bg-secondary")">@steps[i].Content</span>
+                    }
+                </div>
+                @foreach (var step in steps)
+                {
+                    <StudioCanvasNode Node="step" />
+                }
+            </div>
+        </div>
+        break;
+
+    case UiComponentType.StepItem:
+        <div class="p-2 border rounded mb-2">
+            <small class="text-muted d-block mb-1">Étape : @Node.Content</small>
+            @foreach (var child in Node.Children)
+            {
+                <StudioCanvasNode Node="child" />
+            }
+        </div>
+        break;
+
+    case UiComponentType.Modal:
+        <div class="card border-dark @CleanCss" style="@Node.InlineStyle">
+            <div class="card-header bg-dark text-white d-flex justify-content-between">
+                <span>Modale : @Node.Content</span>
+                <span class="badge bg-secondary">Aperçu</span>
+            </div>
+            <div class="card-body">
+                @foreach (var child in Node.Children)
+                {
+                    <StudioCanvasNode Node="child" />
+                }
+            </div>
+        </div>
+        break;
+
+    case UiComponentType.DropdownMenu:
+        <div class="dropdown @CleanCss">
+            <button class="btn btn-secondary dropdown-toggle" type="button" disabled>@Node.Content</button>
+        </div>
+        break;
+
+    case UiComponentType.ProgressBar:
+        <div class="progress @CleanCss" style="@Node.InlineStyle">
+            <div class="progress-bar bg-primary" style="width: @Node.ProgressValue%;">@Node.ProgressValue%</div>
+        </div>
+        break;
+
+    case UiComponentType.Toast:
+        <div class="toast show w-100 @CleanCss" style="@Node.InlineStyle">
+            <div class="toast-header"><strong class="me-auto">Notification</strong></div>
+            <div class="toast-body">@Node.Content</div>
+        </div>
+        break;
+
+    case UiComponentType.ChartBar:
+    case UiComponentType.ChartDonut:
+        <div class="card p-3 @CleanCss" style="@Node.InlineStyle">
+            <h6 class="fw-bold mb-2">@Node.Content</h6>
+            @foreach (var b in Node.OptionsList.Split(',', StringSplitOptions.RemoveEmptyEntries))
+            {
+                var p = b.Split(':');
+                string val = p.Length > 1 ? p[1] : "50";
+                <div class="mb-1"><small>@p[0] (@val%)</small><div class="progress" style="height: 8px;"><div class="progress-bar bg-info" style="width: @val%;"></div></div></div>
+            }
+        </div>
+        break;
+
+    case UiComponentType.Table:
+        <div class="table-responsive @CleanCss" style="@Node.InlineStyle">
+            <table class="table table-sm table-hover mb-0">
+                <thead>
+                    <tr>
+                        @foreach (var col in Node.GridColumns.Split(',', StringSplitOptions.RemoveEmptyEntries))
+                        {
+                            <th>@col.Trim()</th>
+                        }
+                    </tr>
+                </thead>
+                <tbody><tr><td colspan="10" class="text-center text-muted small">Données Table (@@@Node.BoundPropertyName)</td></tr></tbody>
+            </table>
+        </div>
+        break;
+
+    case UiComponentType.Pagination:
+        <ul class="pagination pagination-sm mb-0 @CleanCss">
+            <li class="page-item disabled"><span class="page-link">Précédent</span></li>
+            <li class="page-item active"><span class="page-link">1</span></li>
+            <li class="page-item"><span class="page-link">Suivant</span></li>
+        </ul>
+        break;
+}
+
+@code {
+    [Parameter, EditorRequired] public UiNode Node { get; set; } = default!;
+    [Parameter] public string CleanCss { get; set; } = string.Empty;
+    [Parameter] public bool IsSelected { get; set; }
+}

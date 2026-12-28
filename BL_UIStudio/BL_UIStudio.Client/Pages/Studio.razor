@@ -1,0 +1,229 @@
+﻿@page "/"
+@page "/studio"
+@layout EmptyLayout
+@rendermode InteractiveAuto
+@using BL_UIStudio.Shared.Models
+@using BL_UIStudio.Shared.Interfaces
+@using BL_UIStudio.Client.Components
+@inject BL_UIStudio.Client.Services.StudioStateService State
+@inject IRazorCodeGenerator CodeGenerator
+@inject ILivePreviewClient LivePreviewClient
+@inject IJSRuntime JS
+@implements IDisposable
+
+<div class="d-flex flex-column vh-100 w-100 overflow-hidden">
+    @* --- BARRE SUPÉRIEURE --- *@
+    <nav class="navbar navbar-dark bg-dark px-3 py-1 flex-shrink-0" style="height: 46px;">
+        <span class="navbar-brand fw-bold fs-6">BL_UIStudio <span class="badge bg-info text-dark">.NET 10</span></span>
+        <div class="d-flex gap-2">
+            <button type="button" class="btn btn-sm btn-outline-light py-0" @onclick="() => State.SelectNode(null)">
+                Sélectionner Racine
+            </button>
+            <button type="button" class="btn btn-sm btn-outline-warning py-0" @onclick="ResetStudioAsync">
+                Vider
+            </button>
+        </div>
+    </nav>
+
+    @* --- ESPACE DE TRAVAIL 3 COLONNES (FLEX STRICT SANS DÉBORDEMENT) --- *@
+    <div class="d-flex flex-grow-1 overflow-hidden" style="min-height: 0;">
+
+        @* 1. GAUCHE : Boîte à outils (Largeur fixe 230px) *@
+        <div class="border-end bg-light d-flex flex-column flex-shrink-0" style="width: 230px; overflow-y: auto;">
+            <div class="p-2 sticky-top bg-light border-bottom">
+                <input type="search" class="form-control form-control-sm" placeholder="Filtrer (@Catalog.Count)..."
+                       @bind="_toolboxFilter" @bind:event="oninput" />
+            </div>
+
+            <div class="p-2">
+                @foreach (var group in FilteredCatalog.GroupBy(x => x.Category))
+                {
+                    <div class="mb-2">
+                        <div class="fw-bold text-primary text-uppercase" style="font-size: 0.7rem;">@group.Key</div>
+                        <div class="d-grid gap-1 mt-1">
+                            @foreach (var item in group)
+                            {
+                                <button type="button" class="btn btn-sm btn-white border text-start py-0 px-2"
+                                        style="font-size: 0.8rem;"
+                                        @onclick="() => AddFromToolboxAsync(item)">
+                                    + @item.Label
+                                </button>
+                            }
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+
+        @* 2. CENTRE : Canevas & Exécution Live *@
+        <div class="flex-grow-1 bg-body-tertiary d-flex flex-column overflow-hidden" style="min-width: 0;">
+            <div class="bg-white border-bottom px-3 pt-1 d-flex justify-content-between align-items-center flex-shrink-0">
+                <ul class="nav nav-tabs border-bottom-0">
+                    <li class="nav-item">
+                        <button type="button" class="nav-link py-1 @(_activeTab == "editor" ? "active fw-bold" : "")"
+                                @onclick='() => _activeTab = "editor"'>
+                            Éditeur Visuel
+                        </button>
+                    </li>
+                    <li class="nav-item">
+                        <button type="button" class="nav-link py-1 @(_activeTab == "live" ? "active fw-bold text-success" : "")"
+                                @onclick="SwitchToLivePreviewAsync">
+                            Exécution Réelle (Live)
+                        </button>
+                    </li>
+                </ul>
+                @if (_activeTab == "live")
+                {
+                    <button type="button" class="btn btn-sm btn-outline-success py-0" @onclick="CompileLivePreviewAsync">
+                        Recompiler
+                    </button>
+                }
+            </div>
+
+            <div class="flex-grow-1 p-3 overflow-auto" @onclick="() => State.SelectNode(null)">
+                @if (_activeTab == "editor")
+                {
+                    <div class="bg-white shadow-sm rounded p-3" style="min-height: 80%;">
+                        @if (!State.RootNodes.Any())
+                        {
+                            <div class="text-center text-muted py-5">
+                                <h6>Votre canevas est vide</h6>
+                                <p class="small mb-0">Cliquez sur un composant à gauche pour commencer.</p>
+                            </div>
+                        }
+                        else
+                        {
+                            @foreach (var node in State.RootNodes)
+                            {
+                                <StudioCanvasNode Node="node" />
+                            }
+                        }
+                    </div>
+                }
+                else
+                {
+                    <div class="bg-white shadow-sm rounded h-100 overflow-hidden">
+                        @if (_currentPreviewId.HasValue)
+                        {
+                            <iframe src="/preview/@_currentPreviewId" class="w-100 h-100 border-0"></iframe>
+                        }
+                        else
+                        {
+                            <div class="text-center text-muted py-5">
+                                <span class="spinner-border spinner-border-sm me-2"></span>Compilation en cours...
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+
+        @* 3. DROITE : Inspecteur & Code .razor (Largeur fixe 360px, toujours visible) *@
+        <div class="border-start bg-white d-flex flex-column flex-shrink-0" style="width: 320px; overflow: hidden;">
+            <div class="p-2 border-bottom" style="height: 45%; overflow-y: auto;">
+                <h6 class="text-uppercase text-muted fw-bold small mb-2">Propriétés</h6>
+                <PropertyInspector />
+            </div>
+
+            <div class="p-2 flex-grow-1 d-flex flex-column bg-dark text-light" style="height: 55%; overflow: hidden;">
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                    <span class="small fw-bold text-info">GeneratedPage.razor</span>
+                    <div class="d-flex gap-1">
+                        <button type="button" class="btn btn-sm btn-outline-info py-0 px-2" @onclick="CopyCodeAsync">
+                            @(_copied ? "Copié" : "Copier")
+                        </button>
+                        <button type="button" class="btn btn-sm btn-info text-dark fw-semibold py-0 px-2" @onclick="DownloadRazorFileAsync">
+                            .razor
+                        </button>
+                    </div>
+                </div>
+                <pre class="flex-grow-1 small mb-0 text-light" style="overflow: auto;"><code>@_activeRazorCode</code></pre>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+@code {
+    private List<ToolboxItem> Catalog = ToolboxItem.GetDefaultCatalog();
+    private string _toolboxFilter = string.Empty;
+    private string _activeTab = "editor";
+    private string _activeRazorCode = string.Empty;
+    private Guid? _currentPreviewId;
+    private bool _copied;
+
+    private IEnumerable<ToolboxItem> FilteredCatalog => string.IsNullOrWhiteSpace(_toolboxFilter)
+        ? Catalog
+        : Catalog.Where(x => x.Label.Contains(_toolboxFilter, StringComparison.OrdinalIgnoreCase)
+                          || x.Category.Contains(_toolboxFilter, StringComparison.OrdinalIgnoreCase));
+
+    protected override async Task OnInitializedAsync()
+    {
+        State.OnChange += HandleStateChanged;
+        await RefreshCodeAsync();
+    }
+
+    private async void HandleStateChanged()
+    {
+        await RefreshCodeAsync();
+        if (_activeTab == "live")
+            await CompileLivePreviewAsync();
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task AddFromToolboxAsync(ToolboxItem item)
+    {
+        _activeTab = "editor";
+        State.AddComponent(item.Factory());
+        await Task.CompletedTask;
+    }
+
+    private async Task RefreshCodeAsync()
+    {
+        _activeRazorCode = await CodeGenerator.GenerateRazorFileAsync(State.RootNodes);
+    }
+
+    private async Task SwitchToLivePreviewAsync()
+    {
+        _activeTab = "live";
+        await CompileLivePreviewAsync();
+    }
+
+    private async Task CompileLivePreviewAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_activeRazorCode)) return;
+        _currentPreviewId = await LivePreviewClient.PreparePreviewAsync(_activeRazorCode);
+    }
+
+    private async Task ResetStudioAsync()
+    {
+        _currentPreviewId = null;
+        State.LoadTree(new());
+        await RefreshCodeAsync();
+    }
+
+    private async Task CopyCodeAsync()
+    {
+        await JS.InvokeVoidAsync("navigator.clipboard.writeText", _activeRazorCode);
+        _copied = true;
+        await Task.Delay(2000);
+        _copied = false;
+    }
+
+    private async Task DownloadRazorFileAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_activeRazorCode)) return;
+        var base64 = Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(_activeRazorCode));
+        var dataUrl = $"data:text/plain;charset=utf-8;base64,{base64}";
+        await JS.InvokeVoidAsync("eval", $$"""
+            const a = document.createElement('a');
+            a.href = '{{dataUrl}}';
+            a.download = 'GeneratedPage.razor';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            """);
+    }
+
+    public void Dispose() => State.OnChange -= HandleStateChanged;
+}
